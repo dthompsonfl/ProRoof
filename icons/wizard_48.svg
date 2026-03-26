@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+<rect width="48" height="48" fill="white" rx="4"/>
+<rect x="8.0" y="6.0" width="32.0" height="36.0" rx="3.0" fill="#4A90D9" stroke="#2E5A8A" stroke-width="1.5"/>
+<line x1="12.0" y1="14.0" x2="36.0" y2="14.0" stroke="white" stroke-width="2.0"/>
+<line x1="12.0" y1="22.0" x2="30.0" y2="22.0" stroke="white" stroke-width="2.0"/>
+<line x1="12.0" y1="30.0" x2="32.0" y2="30.0" stroke="white" stroke-width="2.0"/>
+<circle cx="36.0" cy="36.0" r="8.0" fill="#A8D4F0"/>
+<text x="33.0" y="39.0" font-size="10.0" fill="#2E5A8A" font-weight="bold" font-family="Arial">W</text>
+</svg>
