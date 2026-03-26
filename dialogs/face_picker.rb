@@ -27,10 +27,13 @@ module ProRoof
         end
 
         # Build face list HTML
-        face_list_html = build_face_list(faces)
+        selected_face = faces.first
+        selected_entity_id = selected_face.entityID
+        highlighted_face = selected_face
+        face_list_html = build_face_list(faces, selected_entity_id)
 
         # Set initial HTML
-        dialog.set_html(build_html(face_list_html, instruction))
+        dialog.set_html(build_html(face_list_html, instruction, selected_entity_id))
 
         # Setup callback
         dialog.add_action_callback('selectFace') do |action_context, entity_id|
@@ -66,8 +69,11 @@ module ProRoof
         dialog.add_action_callback('refreshFaces') do |action_context|
           # Re-scan for faces
           faces = collect_horizontal_faces
-          face_list_html = build_face_list(faces)
-          dialog.execute_script("updateFaceList(#{face_list_html.dump});")
+          selected_face = faces.first
+          selected_entity_id = selected_face ? selected_face.entityID : nil
+          highlighted_face = selected_face
+          face_list_html = build_face_list(faces, selected_entity_id)
+          dialog.execute_script("updateFaceList(#{face_list_html.dump}, #{selected_entity_id || 'null'});")
         end
 
         dialog.show_modal
@@ -101,19 +107,15 @@ module ProRoof
         model = Sketchup.active_model
         faces = []
 
-        # Collect from all entities in model
-          collect_faces_from_entities(model.entities, faces)
-          faces.uniq(&:entityID).sort_by { |f| f.area }.reverse
+        # Collect from the current editing context only so coordinates match generation.
+        collect_faces_from_entities(model.active_entities, faces)
+        faces.uniq(&:entityID).sort_by { |f| f.area }.reverse
       end
 
       def self.collect_faces_from_entities(entities, faces)
         entities.each do |entity|
           if entity.is_a?(Sketchup::Face)
             faces << entity if is_horizontal?(entity)
-          elsif entity.is_a?(Sketchup::Group)
-            collect_faces_from_entities(entity.entities, faces)
-          elsif entity.is_a?(Sketchup::ComponentInstance)
-            collect_faces_from_entities(entity.definition.entities, faces)
           end
         end
       end
@@ -127,8 +129,9 @@ module ProRoof
       end
 
       def self.highlight_face(face)
-        view = Sketchup.active_model.active_view
-        view.invalidate  # Trigger redraw
+        Sketchup.active_model.selection.clear
+        Sketchup.active_model.selection.add(face) if face && face.valid?
+        Sketchup.active_model.active_view.invalidate
       end
 
       def self.enable_viewport_picking(dialog, faces)
@@ -136,7 +139,7 @@ module ProRoof
         # For now, we rely on the face list
       end
 
-      def self.build_face_list(faces)
+      def self.build_face_list(faces, selected_entity_id = nil)
         html = '<ul class="face-list">'
         faces.each_with_index do |face, index|
           entity_id = face.entityID
@@ -144,8 +147,9 @@ module ProRoof
           bounds = face.bounds
           dimensions = "#{bounds.width.to_l.round(0)} x #{bounds.depth.to_l.round(0)}"
           face_type = detect_face_type(face)
+          css = entity_id == selected_entity_id ? 'face-item selected' : 'face-item'
 
-          html << %Q{<li class="face-item" data-entity-id="#{entity_id}" onclick="selectFace(#{entity_id})">}
+          html << %Q{<li class="#{css}" data-entity-id="#{entity_id}" onclick="selectFace(#{entity_id})">}
           html << %Q{<div class="face-icon">#{get_face_icon(face_type)}</div>}
           html << %Q{<div class="face-info">}
           html << %Q{<div class="face-name">#{face_type}</div>}
@@ -192,7 +196,7 @@ module ProRoof
         end
       end
 
-      def self.build_html(face_list_html, instruction)
+      def self.build_html(face_list_html, instruction, selected_entity_id)
         <<~HTML
           <!DOCTYPE html>
           <html>
@@ -330,11 +334,11 @@ module ProRoof
           <body>
             <div class="header">
               <h1>&#127968; Face Selection</h1>
-              <p>Choose the flat surface where your roof will sit. Click a face below, or click in the viewport to select.</p>
+              <p>Choose the flat surface where your roof will sit. The list below uses the current editing context.</p>
             </div>
             
             <div class="instruction">
-              &#128204; <strong>Tip:</strong> Select the largest horizontal face (usually a floor or footprint) for best results.
+              &#128204; <strong>Tip:</strong> #{instruction}
             </div>
             
             <div id="faceListContainer">
@@ -343,13 +347,13 @@ module ProRoof
             
             <div class="buttons">
               <button class="btn btn-secondary" onclick="cancelSelection()">Cancel</button>
-              <button class="btn btn-primary" id="confirmBtn" onclick="confirmSelection()" disabled>Continue</button>
+              <button class="btn btn-primary" id="confirmBtn" onclick="confirmSelection()">Continue</button>
             </div>
             
-            <p class="help-text">Can't find your face? Make sure it's horizontal (flat) and within the model.</p>
+             <p class="help-text">Can't find your face? Open the group you want to edit first, then run the wizard again.</p>
             
             <script>
-              let selectedEntityId = null;
+              let selectedEntityId = #{selected_entity_id || 'null'};
               
               function applySelectedFace(entityId) {
                 document.querySelectorAll('.face-item').forEach(item => {
@@ -387,10 +391,10 @@ module ProRoof
                 }
               }
               
-              function updateFaceList(html) {
+              function updateFaceList(html, selectedId) {
                 document.getElementById('faceListContainer').innerHTML = html;
-                selectedEntityId = null;
-                document.getElementById('confirmBtn').disabled = true;
+                selectedEntityId = selectedId;
+                document.getElementById('confirmBtn').disabled = selectedEntityId === null;
               }
               
               function highlightFace(entityId) {
