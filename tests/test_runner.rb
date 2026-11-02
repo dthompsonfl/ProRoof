@@ -76,7 +76,7 @@ module ProRoof
         puts '-' * 70
 
         if total_failed == 0
-          puts "\e[32m✓ ALL TESTS PASSED - Ready for production\e[0m"
+          puts "\e[32mAll available SketchUp test suites passed in this session; field validation remains required.\e[0m"
           true
         else
           puts "\e[31m✗ SOME TESTS FAILED - Review errors above\e[0m"
